@@ -1,0 +1,928 @@
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.lib import colors
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, PageBreak,
+    Table, TableStyle, HRFlowable, KeepTogether
+)
+from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
+from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame
+from reportlab.platypus.flowables import Flowable
+import reportlab.platypus as platypus
+
+# ── COULEURS ──────────────────────────────────────────────
+NAVY    = colors.HexColor("#1F3864")
+BLUE    = colors.HexColor("#2E4A7A")
+LBLUE   = colors.HexColor("#D6E4F7")
+RED     = colors.HexColor("#C0392B")
+GOLD    = colors.HexColor("#D4A017")
+LGRAY   = colors.HexColor("#F5F5F5")
+DGRAY   = colors.HexColor("#555555")
+WHITE   = colors.white
+BLACK   = colors.black
+
+W, H = A4
+
+# ── STYLES ────────────────────────────────────────────────
+def make_styles():
+    s = {}
+
+    s['cover_title'] = ParagraphStyle('cover_title',
+        fontName='Helvetica-Bold', fontSize=28, textColor=WHITE,
+        alignment=TA_CENTER, leading=34, spaceAfter=8)
+
+    s['cover_sub'] = ParagraphStyle('cover_sub',
+        fontName='Helvetica', fontSize=14, textColor=GOLD,
+        alignment=TA_CENTER, leading=18, spaceAfter=6)
+
+    s['cover_info'] = ParagraphStyle('cover_info',
+        fontName='Helvetica', fontSize=11, textColor=WHITE,
+        alignment=TA_CENTER, leading=15)
+
+    s['toc_title'] = ParagraphStyle('toc_title',
+        fontName='Helvetica-Bold', fontSize=18, textColor=NAVY,
+        alignment=TA_CENTER, spaceAfter=20, spaceBefore=10)
+
+    s['toc_entry'] = ParagraphStyle('toc_entry',
+        fontName='Helvetica', fontSize=11, textColor=NAVY,
+        leading=18, leftIndent=10, spaceAfter=4)
+
+    s['fiche_title'] = ParagraphStyle('fiche_title',
+        fontName='Helvetica-Bold', fontSize=20, textColor=WHITE,
+        alignment=TA_LEFT, leading=26, spaceAfter=4)
+
+    s['fiche_sub'] = ParagraphStyle('fiche_sub',
+        fontName='Helvetica-Oblique', fontSize=12, textColor=GOLD,
+        alignment=TA_LEFT, leading=16)
+
+    s['h1'] = ParagraphStyle('h1',
+        fontName='Helvetica-Bold', fontSize=14, textColor=NAVY,
+        spaceBefore=18, spaceAfter=6, leading=18,
+        borderPad=4)
+
+    s['h2'] = ParagraphStyle('h2',
+        fontName='Helvetica-Bold', fontSize=12, textColor=BLUE,
+        spaceBefore=12, spaceAfter=4, leading=16, leftIndent=0)
+
+    s['h3'] = ParagraphStyle('h3',
+        fontName='Helvetica-Bold', fontSize=11, textColor=BLUE,
+        spaceBefore=8, spaceAfter=3, leading=15, leftIndent=10)
+
+    s['body'] = ParagraphStyle('body',
+        fontName='Helvetica', fontSize=10, textColor=BLACK,
+        alignment=TA_JUSTIFY, leading=15, spaceAfter=7,
+        leftIndent=0)
+
+    s['bullet'] = ParagraphStyle('bullet',
+        fontName='Helvetica', fontSize=10, textColor=BLACK,
+        alignment=TA_JUSTIFY, leading=15, spaceAfter=5,
+        leftIndent=18, bulletIndent=6)
+
+    s['quote'] = ParagraphStyle('quote',
+        fontName='Helvetica-Oblique', fontSize=10, textColor=RED,
+        alignment=TA_JUSTIFY, leading=15, spaceAfter=8,
+        leftIndent=24, rightIndent=24,
+        borderLeftColor=RED, borderLeftWidth=3, borderLeftPadding=8,
+        borderPadding=(4,4,4,10))
+
+    s['analysis'] = ParagraphStyle('analysis',
+        fontName='Helvetica', fontSize=10, textColor=BLACK,
+        alignment=TA_JUSTIFY, leading=15, spaceAfter=8,
+        leftIndent=10, rightIndent=10,
+        backColor=LBLUE,
+        borderPadding=8)
+
+    s['analysis_title'] = ParagraphStyle('analysis_title',
+        fontName='Helvetica-Bold', fontSize=10, textColor=NAVY,
+        leading=14)
+
+    s['table_h'] = ParagraphStyle('table_h',
+        fontName='Helvetica-Bold', fontSize=9, textColor=WHITE,
+        alignment=TA_CENTER, leading=12)
+
+    s['table_c'] = ParagraphStyle('table_c',
+        fontName='Helvetica', fontSize=9, textColor=BLACK,
+        alignment=TA_LEFT, leading=12)
+
+    s['citation_box'] = ParagraphStyle('citation_box',
+        fontName='Helvetica-Bold', fontSize=10, textColor=NAVY,
+        leading=15, leftIndent=10)
+
+    s['footer_note'] = ParagraphStyle('footer_note',
+        fontName='Helvetica-Oblique', fontSize=8, textColor=DGRAY,
+        alignment=TA_CENTER, leading=11)
+
+    return s
+
+ST = make_styles()
+
+# ── HELPERS ───────────────────────────────────────────────
+def sp(h=6): return Spacer(1, h)
+def hr(color=NAVY, thickness=1): return HRFlowable(width="100%", thickness=thickness, color=color, spaceAfter=4, spaceBefore=4)
+
+def h1(text):
+    return KeepTogether([
+        hr(NAVY, 2),
+        Paragraph(text, ST['h1']),
+        hr(NAVY, 0.5),
+        sp(4)
+    ])
+
+def h2(text):
+    return Paragraph(f"<font color='#{BLUE.hexval()[2:]}'>▶</font> {text}", ST['h2'])
+
+def h3(text):
+    return Paragraph(f"◆ {text}", ST['h3'])
+
+def body(text):
+    return Paragraph(text, ST['body'])
+
+def bul(text):
+    return Paragraph(f"• {text}", ST['bullet'])
+
+def quote(text):
+    return Paragraph(text, ST['quote'])
+
+def analysis(title, text):
+    return KeepTogether([
+        sp(4),
+        Paragraph(f"📌 {title}", ST['analysis_title']),
+        Paragraph(text, ST['analysis']),
+        sp(4)
+    ])
+
+def fiche_header(num, title, subtitle):
+    data = [[
+        Paragraph(f"FICHE {num}", ParagraphStyle('fn', fontName='Helvetica-Bold',
+            fontSize=13, textColor=GOLD, leading=16)),
+        Paragraph(title, ST['fiche_title']),
+    ]]
+    t = Table(data, colWidths=[2.5*cm, 13.5*cm])
+    t.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), NAVY),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ('TOPPADDING', (0,0), (-1,-1), 12),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('ROUNDEDCORNERS', [4,4,4,4]),
+    ]))
+    return KeepTogether([
+        t,
+        Paragraph(subtitle, ST['fiche_sub']),
+        sp(8),
+        hr(GOLD, 1.5),
+        sp(6)
+    ])
+
+def mini_table(headers, rows):
+    col_n = len(headers)
+    col_w = [16*cm / col_n] * col_n
+    data = [[Paragraph(h, ST['table_h']) for h in headers]]
+    for row in rows:
+        data.append([Paragraph(str(c), ST['table_c']) for c in row])
+    t = Table(data, colWidths=col_w, repeatRows=1)
+    t.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), NAVY),
+        ('BACKGROUND', (0,1), (-1,-1), LGRAY),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [WHITE, LGRAY]),
+        ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor("#CCCCCC")),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('TOPPADDING', (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+    ]))
+    return t
+
+def citations_box(items):
+    lines = [Paragraph("✦ CITATIONS CLÉS À MÉMORISER", ParagraphStyle('cbt',
+        fontName='Helvetica-Bold', fontSize=10, textColor=NAVY, spaceAfter=6))]
+    for item in items:
+        lines.append(Paragraph(f"• {item}", ST['citation_box']))
+    data = [[lines]]
+    t = Table([[l] for l in lines], colWidths=[16*cm])
+    t.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), LBLUE),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ('TOPPADDING', (0,0), (-1,-1), 3),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+        ('BOX', (0,0), (-1,-1), 1, NAVY),
+    ]))
+    return t
+
+def revision_title():
+    return KeepTogether([
+        sp(10),
+        hr(GOLD, 2),
+        Paragraph("⚡ FICHE DE RÉVISION RAPIDE", ParagraphStyle('rt',
+            fontName='Helvetica-Bold', fontSize=12, textColor=NAVY,
+            alignment=TA_CENTER, spaceBefore=6, spaceAfter=6)),
+        hr(GOLD, 2),
+        sp(6)
+    ])
+
+# ── PAGE CALLBACKS ─────────────────────────────────────────
+def page_header_footer(canvas, doc):
+    canvas.saveState()
+    if doc.page > 2:
+        # Header
+        canvas.setFillColor(NAVY)
+        canvas.rect(1.5*cm, H-1.8*cm, W-3*cm, 0.6*cm, fill=1, stroke=0)
+        canvas.setFillColor(WHITE)
+        canvas.setFont('Helvetica-Bold', 8)
+        canvas.drawString(1.8*cm, H-1.45*cm, "GÉOPOLITIQUE MONDIALE — FICHES CGS")
+        canvas.setFont('Helvetica', 8)
+        canvas.drawRightString(W-1.8*cm, H-1.45*cm, "Concours Général Sénégalais")
+        # Footer
+        canvas.setFillColor(NAVY)
+        canvas.rect(1.5*cm, 1.0*cm, W-3*cm, 0.5*cm, fill=1, stroke=0)
+        canvas.setFillColor(WHITE)
+        canvas.setFont('Helvetica', 8)
+        canvas.drawCentredString(W/2, 1.15*cm, f"Page {doc.page}")
+    canvas.restoreState()
+
+# ── COVER PAGE ─────────────────────────────────────────────
+def cover_page():
+    story = []
+    # Big navy background via a table
+    cover_data = [[
+        Paragraph("GÉOPOLITIQUE MONDIALE", ST['cover_title']),
+    ]]
+    # We'll build cover as styled paragraphs on a colored background
+    story.append(sp(60))
+    story.append(Paragraph("GÉOPOLITIQUE MONDIALE", ParagraphStyle('ct',
+        fontName='Helvetica-Bold', fontSize=32, textColor=NAVY,
+        alignment=TA_CENTER, leading=38, spaceAfter=6)))
+    story.append(Paragraph("Fiches de Révision — Concours Général Sénégalais",
+        ParagraphStyle('cs', fontName='Helvetica-Bold', fontSize=15, textColor=RED,
+        alignment=TA_CENTER, leading=20, spaceAfter=8)))
+    story.append(hr(NAVY, 3))
+    story.append(sp(16))
+
+    story.append(Paragraph("7 FICHES THÉMATIQUES", ParagraphStyle('cf',
+        fontName='Helvetica-Bold', fontSize=13, textColor=NAVY,
+        alignment=TA_CENTER, spaceAfter=20)))
+
+    fiches = [
+        ("01", "Le Système-Monde et la Mondialisation"),
+        ("02", "La Puissance Américaine"),
+        ("03", "La Chine"),
+        ("04", "Le Moyen-Orient, le Pétrole et le Détroit d'Ormuz"),
+        ("05", "Les Crises Économiques"),
+        ("06", "Les Institutions Internationales"),
+        ("07", "Méthode CGS — L'Art de la Dissertation"),
+    ]
+    rows = [[Paragraph(n, ParagraphStyle('fn2', fontName='Helvetica-Bold',
+                fontSize=10, textColor=WHITE, alignment=TA_CENTER)),
+             Paragraph(t, ParagraphStyle('ft2', fontName='Helvetica',
+                fontSize=10, textColor=BLACK))]
+            for n, t in fiches]
+    t = Table(rows, colWidths=[1.8*cm, 13*cm])
+    t.setStyle(TableStyle([
+        ('ROWBACKGROUNDS', (0,0), (-1,-1), [NAVY, BLUE, NAVY, BLUE, NAVY, BLUE, NAVY]),
+        ('BACKGROUND', (0,0), (0,-1), NAVY),
+        ('TEXTCOLOR', (1,0), (1,-1), BLACK),
+        ('ROWBACKGROUNDS', (1,0), (1,-1), [LBLUE, WHITE, LBLUE, WHITE, LBLUE, WHITE, LBLUE]),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+        ('TOPPADDING', (0,0), (-1,-1), 7),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 7),
+        ('BOX', (0,0), (-1,-1), 1, NAVY),
+        ('INNERGRID', (0,0), (-1,-1), 0.3, colors.HexColor("#AAAAAA")),
+    ]))
+    story.append(t)
+    story.append(sp(30))
+    story.append(hr(GOLD, 2))
+    story.append(Paragraph(
+        "Document de préparation intensive · Terminale · Niveau universitaire",
+        ParagraphStyle('ci', fontName='Helvetica-Oblique', fontSize=10,
+        textColor=DGRAY, alignment=TA_CENTER, spaceBefore=8)))
+    story.append(PageBreak())
+    return story
+
+# ══════════════════════════════════════════════════════════
+# FICHE 1
+# ══════════════════════════════════════════════════════════
+def fiche1():
+    s = []
+    s.append(fiche_header("1", "LE SYSTÈME-MONDE ET LA MONDIALISATION",
+        "Le fil conducteur de toute la géopolitique moderne"))
+
+    s.append(h1("I. QU'EST-CE QUE LE SYSTÈME-MONDE ?"))
+    s.append(body("Le concept de <b>système-monde</b> est forgé par le sociologue américain <b>Immanuel Wallerstein</b> dans les années 1970. L'idée centrale est simple mais révolutionnaire : depuis le XVIe siècle, il n'existe plus d'économies nationales isolées — il existe <b>un seul système économique mondial</b>, hiérarchisé, dans lequel chaque pays occupe une position."))
+    s.append(bul("<b>Le Centre (le Nord)</b> : pays qui concentrent les technologies, les capitaux, les décisions. Production à haute valeur ajoutée. Ex. : États-Unis, Europe occidentale, Japon."))
+    s.append(bul("<b>La Périphérie (le Sud)</b> : pays qui fournissent les matières premières et la main-d'œuvre bon marché. Ils subissent les règles fixées par le Centre."))
+    s.append(bul("<b>La Semi-périphérie</b> : pays intermédiaires en ascension ou en déclin — Chine, Brésil, Inde. Zones de basculement géopolitique."))
+    s.append(quote('« Le capitalisme mondial a besoin d\'un monde inégal pour fonctionner. L\'égalité généralisée le détruirait. » — Wallerstein'))
+    s.append(quote('« L\'Europe est littéralement la création du tiers-monde. » — Frantz Fanon, Les Damnés de la Terre (1961)'))
+    s.append(analysis("Clé philosophique", "Le système-monde n'est pas un accident — c'est une construction bâtie par la force, la colonisation, les traités inégaux. Hegel avait théorisé que l'Europe était l'aboutissement de l'Histoire — philosophie qui a servi de justification intellectuelle à la colonisation. C'est le premier grand exemple d'idées philosophiques comme instruments de domination."))
+
+    s.append(h1("II. LA RÉVOLUTION INDUSTRIELLE ET LA NAISSANCE DU SYSTÈME-MONDE"))
+    s.append(body("La révolution industrielle anglaise (fin XVIIIe s.) donne à l'Europe une avance technologique et militaire sans précédent. La <b>chaîne causale</b> est implacable : Révolution industrielle → besoin de matières premières → colonisation → transfert forcé de richesses → inégalités Nord-Sud persistantes aujourd'hui."))
+    s.append(body("La <b>Conférence de Berlin (1884-1885)</b> symbolise cette logique : les puissances européennes se partagent l'Afrique sans qu'un seul Africain soit présent. Les frontières tracées alors sont encore celles de l'Afrique actuelle — et sont à l'origine de la majorité des conflits contemporains."))
+    s.append(quote('« Les races supérieures ont le droit vis-à-vis des races inférieures... » — Jules Ferry (1885) [À utiliser avec distance critique : propagande coloniale légitimant l\'exploitation économique]'))
+
+    s.append(h1("III. LA MONDIALISATION : DÉFINITION ET PHASES"))
+    s.append(body("La mondialisation est l'<b>intensification des flux</b> (marchandises, capitaux, personnes, informations) à l'échelle planétaire. Elle n'est pas nouvelle — elle s'accélère par vagues :"))
+    s.append(bul("<b>Phase 1 — Mondialisation coloniale (XIXe s.–1914)</b> : flux commerciaux imposés par la force."))
+    s.append(bul("<b>Phase 2 — Le repli (1914-1945)</b> : guerres mondiales et Grande Dépression brisent les échanges. Preuve que la mondialisation n'est pas irréversible."))
+    s.append(bul("<b>Phase 3 — Mondialisation régulée (1945-1980)</b> : accords de Bretton Woods (1944), dollar monnaie mondiale, FMI et Banque mondiale créés."))
+    s.append(bul("<b>Phase 4 — Mondialisation libérale (1980-aujourd'hui)</b> : Reagan/Thatcher imposent le néolibéralisme. L'OMC (1995) généralise le libre-échange."))
+    s.append(quote('« There is no alternative. » (TINA) — Margaret Thatcher [Pensée unique comme propagande : prétendre que le capitalisme libéral est la seule voie possible]'))
+
+    s.append(h1("IV. LES ACTEURS DU SYSTÈME-MONDE"))
+    s.append(bul("<b>Les États</b> : acteurs principaux, mais affaiblis. Ils cèdent souveraineté aux marchés et aux organisations internationales."))
+    s.append(bul("<b>Les FMN</b> : leur chiffre d'affaires dépasse parfois le PIB d'États entiers. Apple (2023) > PIB Arabie Saoudite."))
+    s.append(bul("<b>Les organisations internationales</b> : ONU, FMI, OMC. En théorie neutres, dominées en pratique par les grandes puissances."))
+    s.append(bul("<b>Les médias et réseaux sociaux</b> : acteurs de la guerre des récits. Al-Jazeera, Twitter/X, propagande numérique."))
+    s.append(quote('« L\'hégémonie culturelle précède l\'hégémonie politique. » — Gramsci [Avant de dominer militairement, une puissance impose ses valeurs et son récit — Hollywood, le dollar, les institutions de Bretton Woods]'))
+
+    s.append(h1("V. MONDIALISATION ET PROPAGANDE : LE CONTRÔLE DES RÉCITS"))
+    s.append(body("La mondialisation ne se fait pas seulement par les flux économiques — elle se fait aussi par les <b>flux d'images, d'idées, de représentations</b>. Contrôler ce flux, c'est contrôler la perception de la réalité mondiale."))
+    s.append(bul("<b>Propagande coloniale (XIXe s.)</b> : construire l'image du colonisé comme inférieur pour justifier l'exploitation."))
+    s.append(bul("<b>Propagande nazie (1933-1945)</b> : Goebbels industrialise la manipulation de masse. Cinéma, radio, rassemblements de masse."))
+    s.append(bul("<b>Guerre froide</b> : CIA finance secrètement des intellectuels européens. URSS riposte avec réalisme socialiste et JO."))
+    s.append(bul("<b>Aujourd'hui</b> : algorithmes des réseaux sociaux amplifient les contenus les plus émotionnels et les plus faux."))
+    s.append(quote('« Répétez un mensonge suffisamment longtemps et il deviendra la vérité. » — Goebbels'))
+    s.append(quote('« La propagande totalitaire a découvert que son public était prêt à croire le pire, dès lors qu\'il avait le sentiment que les élites lui mentaient. » — Hannah Arendt, Les Origines du totalitarisme (1951)'))
+    s.append(quote('« Celui qui contrôle le passé contrôle le futur. Celui qui contrôle le présent contrôle le passé. » — George Orwell, 1984'))
+
+    s.append(revision_title())
+    s.append(mini_table(["Concept", "Définition en une phrase"], [
+        ["Système-monde", "Organisation hiérarchique mondiale en Centre / Semi-périphérie / Périphérie (Wallerstein)"],
+        ["Mondialisation", "Intensification des flux planétaires de biens, capitaux, personnes, idées"],
+        ["Bretton Woods", "Accords de 1944 : FMI + Banque mondiale, dollar = monnaie mondiale"],
+        ["Néolibéralisme", "Libre-échange total, dérégulation, privatisation (Reagan/Thatcher)"],
+        ["Hégémonie culturelle", "Dominer par les idées avant de dominer par la force (Gramsci)"],
+        ["Propagande", "Instrument de construction du consentement ou de la haine à grande échelle"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Fanon : "L\'Europe est la création du tiers-monde"',
+        'Gramsci : "L\'hégémonie culturelle précède l\'hégémonie politique"',
+        'Goebbels : "Répétez un mensonge suffisamment longtemps..." (avec distance critique)',
+        'Arendt : "La propagande totalitaire... prête à croire le pire"',
+        'Thatcher : "There is no alternative" (TINA) — à critiquer',
+        'Orwell : "Celui qui contrôle le passé contrôle le futur"',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 2
+# ══════════════════════════════════════════════════════════
+def fiche2():
+    s = []
+    s.append(fiche_header("2", "LA PUISSANCE AMÉRICAINE",
+        "De l'hégémonie absolue au déclin relatif"))
+
+    s.append(h1("I. LES FONDEMENTS DE LA PUISSANCE AMÉRICAINE"))
+    s.append(bul("<b>Géographiques</b> : deux océans protecteurs, territoire continental immense, ressources abondantes. Invulnérabilité qui permet de construire sans être détruits."))
+    s.append(bul("<b>Économiques</b> : dès la fin du XIXe s., première puissance industrielle mondiale. Révolution fordiste (1913). Après 1945 : 50% du PIB mondial."))
+    s.append(bul("<b>Idéologiques — le Soft Power</b> : Hollywood, jazz, Coca-Cola, Harvard. Le monde désire l'Amérique avant de la subir."))
+    s.append(quote('« Le soft power est la capacité de façonner les préférences des autres. » — Joseph Nye'))
+    s.append(quote('« Il y a deux grandes nations dans le monde qui semblent s\'avancer vers le même but : les Russes et les Anglo-Américains. » — Alexis de Tocqueville (1835) [Préfigure la Guerre froide avec un siècle d\'avance]'))
+
+    s.append(h1("II. 1945 : LES USA CONSTRUISENT L'ORDRE MONDIAL"))
+    s.append(body("En 1945, les USA sont les seuls grands vainqueurs — non bombardés, économie en boom, seuls détenteurs de la bombe atomique. Ils architecturent l'ordre mondial à leur image :"))
+    s.append(bul("<b>Bretton Woods (1944)</b> : dollar = monnaie de réserve mondiale. FMI et Banque mondiale créés (siège à Washington)."))
+    s.append(bul("<b>ONU (1945)</b> : droit de veto pour les 5 membres permanents — contrôle masqué par la légitimité."))
+    s.append(bul("<b>Plan Marshall (1947)</b> : 13 milliards $ pour reconstruire l'Europe. Geste généreux ET stratégique : marché pour les exportations américaines + rempart contre le communisme."))
+    s.append(bul("<b>OTAN (1949)</b> : alliance militaire atlantique. Les USA deviennent protecteurs de l'Europe — levier politique considérable."))
+    s.append(quote('« Notre politique n\'est dirigée contre aucun pays ni aucune doctrine, mais contre la faim, la pauvreté, le désespoir et le chaos. » — George Marshall (1947) [Soft power : présenter un intérêt géopolitique comme un acte humanitaire]'))
+
+    s.append(h1("III. LA GUERRE FROIDE : L'HÉGÉMONIE CONTESTÉE (1947-1991)"))
+    s.append(body("Deux superpuissances, deux idéologies, deux blocs — mais guerre directe jamais déclenchée car les deux possèdent l'arme nucléaire. Logique de <b>dissuasion mutuelle (MAD)</b> : la terreur garantit la paix."))
+    s.append(quote('« Un rideau de fer est descendu à travers le continent européen. » — Winston Churchill (Fulton, 1946) [Invente le concept de Rideau de fer, marque le début de la Guerre froide]'))
+    s.append(body("Les USA et l'URSS se battent via des <b>guerres par procuration</b> : Corée, Vietnam, Angola, Afghanistan. Des millions de morts dans le Sud pour une guerre idéologique du Nord."))
+    s.append(analysis("Propagande pendant la Guerre froide", "Les USA financent Radio Free Europe, Voice of America, des revues littéraires et tournées de jazz. La CIA finance secrètement le Congrès pour la Liberté de la Culture. L'URSS riposte avec le réalisme socialiste, Spoutnik, Gagarine, les JO. Quand les financements secrets de la CIA furent révélés en 1967, le scandale fut immense — mais le travail était fait."))
+
+    s.append(h1("IV. LE 11 SEPTEMBRE 2001 : LE TOURNANT"))
+    s.append(body("Le <b>11 septembre 2001</b> : 19 membres d'Al-Qaïda détournent 4 avions. Twin Towers, Pentagone. Bilan : 2 977 morts. Première attaque majeure sur le sol américain depuis Pearl Harbor."))
+    s.append(bul("<b>Guerre en Afghanistan (2001)</b> : 20 ans de guerre. Les Taliban reprennent le pouvoir en août 2021. Échec retentissant."))
+    s.append(bul("<b>Guerre en Irak (2003)</b> : prétexte des armes de destruction massive — <b>faux</b>. Colin Powell ment à l'ONU. Naissance de Daesh. Une des plus grandes opérations de propagande d'État récentes."))
+    s.append(bul("<b>Patriot Act + Guantanamo</b> : la première puissance mondiale suspend ses propres valeurs au nom de la démocratie. Contradiction fondamentale."))
+    s.append(quote('« Soit vous êtes avec nous, soit vous êtes avec les terroristes. » — George W. Bush (2001) [Vision manichéenne du monde — propagande d\'État en direct]'))
+    s.append(quote('« La violence peut détruire le pouvoir, mais elle ne peut jamais le créer. » — Hannah Arendt [Parfait pour analyser l\'échec des guerres en Afghanistan et Irak]'))
+    s.append(quote('« Le contrôle des populations par la peur est le mécanisme le plus ancien du pouvoir politique. » — Noam Chomsky'))
+
+    s.append(h1("V. L'HYPERPUISSANCE ET SON DÉCLIN RELATIF"))
+    s.append(body("Le journaliste français <b>Hubert Védrine</b> invente en 1999 le terme <b>« hyperpuissance »</b> pour décrire les USA — une puissance sans rivaux comparables. Mais ce moment unipolaire ne dure pas."))
+    s.append(bul("Enlisement militaire en Afghanistan et Irak → épuisement budgétaire et perte de prestige"))
+    s.append(bul("Crise financière de 2008 née aux USA → destruction de leur crédibilité comme modèle économique"))
+    s.append(bul("Montée de la Chine → recomposition du rapport de forces mondial"))
+    s.append(bul("Présidence Trump → affaiblissement des alliances, remise en cause du multilatéralisme"))
+    s.append(bul("Guerre en Ukraine → Europe cherchant à s'autonomiser, monde non-occidental refusant de choisir son camp"))
+    s.append(quote('« Nous sommes en train de vivre la fin de l\'hégémonie occidentale sur le monde. » — Emmanuel Macron (2019)'))
+    s.append(analysis("Déclin relatif vs. effondrement", "Les USA restent la première puissance militaire et économique mondiale — mais leur part relative diminue. Ce n'est pas la chute de Rome — c'est le passage d'un monde unipolaire à un monde multipolaire. Nuance cruciale en dissertation."))
+
+    s.append(revision_title())
+    s.append(mini_table(["Concept", "Définition"], [
+        ["Soft power", "Influencer par l'attractivité culturelle et idéologique (Nye)"],
+        ["Hard power", "Influencer par la force militaire et économique"],
+        ["Smart power", "Combinaison des deux (stratégie Obama)"],
+        ["Dissuasion nucléaire", "La terreur mutuelle garantit la paix entre superpuissances (MAD)"],
+        ["Hyperpuissance", "Terme de Védrine (1999) — hégémonie américaine post-Guerre froide"],
+        ["Monde multipolaire", "Ordre mondial avec plusieurs pôles de puissance concurrents"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Tocqueville : "deux grandes nations..." (1835 — préfigure la Guerre froide)',
+        'Churchill : "Un rideau de fer..." (1946)',
+        'Orwell : "Celui qui contrôle le passé contrôle le futur"',
+        'Arendt : "La violence peut détruire le pouvoir..."',
+        'Bush : "Soit avec nous, soit avec les terroristes" (à critiquer)',
+        'Macron : "fin de l\'hégémonie occidentale" (2019)',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 3
+# ══════════════════════════════════════════════════════════
+def fiche3():
+    s = []
+    s.append(fiche_header("3", "LA CHINE",
+        "De l'humiliation à l'hégémonie : le retour du Milieu"))
+
+    s.append(h1("I. LA LONGUE MÉMOIRE HISTORIQUE"))
+    s.append(body("La Chine se considère comme la plus vieille civilisation continue du monde. Son nom en mandarin — <b>中国 (Zhōngguó)</b> — signifie littéralement <b>« le pays du Milieu »</b>, c'est-à-dire le centre du monde. Les Chinois pensent en siècles, pas en trimestres."))
+    s.append(body("Le <b>« siècle d'humiliation » (1839-1949)</b> : les Guerres de l'Opium, les traités inégaux, les concessions territoriales, l'invasion japonaise (massacre de Nankin, 1937). Ce siècle est la clé de tout — chaque décision de la Chine contemporaine (Taiwan, mer de Chine, Routes de la Soie) s'explique par la détermination absolue de ne jamais revivre cette période."))
+    s.append(quote('« Laissez dormir la Chine, car quand elle s\'éveillera, le monde tremblera. » — Napoléon Bonaparte (attribué)'))
+    s.append(quote('« Le rêve chinois est la grande renaissance de la nation chinoise. » — Xi Jinping (2012)'))
+
+    s.append(h1("II. MAO, LA RÉVOLUTION ET LA RUPTURE (1949-1978)"))
+    s.append(body("En <b>1949</b>, Mao Zedong proclame la République Populaire de Chine. Mais le modèle maoïste est une catastrophe économique :"))
+    s.append(bul("<b>Grand Bond en Avant (1958-1962)</b> : famine de 15 à 55 millions de morts — l'une des plus grandes catastrophes humanitaires de l'histoire, délibérément cachée."))
+    s.append(bul("<b>Révolution Culturelle (1966-1976)</b> : les Gardes Rouges détruisent la culture traditionnelle, purgent les intellectuels. Des millions de vies brisées."))
+    s.append(analysis("La propagande maoïste", "Le Petit Livre Rouge distribué à des centaines de millions d'exemplaires, mémorisé obligatoirement. Portraits de Mao sur chaque mur. Tout dissident est « rééduqué ». C'est la fusion parfaite de la politique et de la propagande — l'État est le récit."))
+    s.append(quote('« Le pouvoir politique est au bout du fusil. » — Mao Zedong'))
+
+    s.append(h1("III. DENG XIAOPING ET LE MIRACLE ÉCONOMIQUE (1978-2000)"))
+    s.append(body("En 1978, <b>Deng Xiaoping</b> opère la plus grande transformation économique de l'histoire humaine. Il adopte le capitalisme de marché tout en gardant le contrôle politique du Parti — <b>« socialisme aux caractéristiques chinoises »</b>."))
+    s.append(quote('« Peu importe que le chat soit blanc ou noir, pourvu qu\'il attrape les souris. » — Deng Xiaoping'))
+    s.append(bul("<b>Zones Économiques Spéciales (ZES)</b> : enclaves capitalistes. Shenzhen — village de pêcheurs en 1979 — devient métropole de 13 millions d'habitants en 40 ans."))
+    s.append(bul("<b>Entrée à l'OMC en 2001</b> : intégration totale à l'économie mondiale."))
+    s.append(bul("<b>Place Tiananmen (1989)</b> : l'armée écrase un mouvement démocratique. La Chine choisit la prospérité sans liberté politique."))
+    s.append(bul("<b>Résultats</b> : 800 millions sortis de la pauvreté, croissance moyenne de 10%/an pendant 30 ans, 2e économie mondiale depuis 2010."))
+
+    s.append(h1("IV. LA STRATÉGIE DE PUISSANCE CHINOISE"))
+    s.append(h2("Les Routes de la Soie (BRI, 2013)"))
+    s.append(body("Projet couvrant 140 pays et 40% du PIB mondial : financement de ports, routes, chemins de fer en Afrique, Asie, Amérique latine. <b>Néocolonialisme</b> pour ses critiques, <b>développement Sud-Sud</b> pour ses partisans. Le port de Hambantota (Sri Lanka) : financé par la Chine, le pays ne peut rembourser → bail de 99 ans. Même logique que les traités inégaux du XIXe s."))
+    s.append(h2("Les autres instruments"))
+    s.append(bul("<b>Puissance militaire</b> : budget militaire +7-10%/an. Îles artificielles en mer de Chine méridionale."))
+    s.append(bul("<b>Technologie</b> : Huawei (5G), TikTok, Alibaba — instruments de puissance autant qu'entreprises."))
+    s.append(bul("<b>Soft power</b> : Instituts Confucius (150 pays, dont Sénégal), CGTN, JO de Pékin 2008."))
+
+    s.append(h1("V. LA CHINE EN AFRIQUE"))
+    s.append(body("Échanges Chine-Afrique : 10 milliards $ en 2000 → <b>280 milliards en 2023</b>. Premier partenaire commercial de l'Afrique depuis 2009. Financement sans conditions politiques — perçu comme respect de la souveraineté par les gouvernements, comme complicité par les ONG."))
+    s.append(bul("<b>Atouts</b> : construction d'infrastructures, prêts sans conditions, aide en cas de crise."))
+    s.append(bul("<b>Critiques</b> : diplomatie de la dette, main-d'œuvre chinoise importée, destruction d'industries locales, peu de transferts technologiques."))
+    s.append(quote('« La Chine prend nos matières premières et nous vend des produits manufacturés. C\'est le même schéma que le colonialisme. » — Lamido Sanusi, gouverneur Banque centrale Nigeria (2013)'))
+
+    s.append(h1("VI. LES BRICS ET LA CONTESTATION DE L'ORDRE OCCIDENTAL"))
+    s.append(body("Les <b>BRICS</b> (Brésil, Russie, Inde, Chine, Afrique du Sud) — sujet CGS 2017 — sont nés d'un acronyme économique mais sont devenus une plateforme géopolitique de contestation de l'ordre occidental. Ils veulent réformer le FMI, réduire la dépendance au dollar, peser à l'ONU."))
+    s.append(body("<b>La contradiction interne</b> : la Chine représente + de la moitié du PIB total des BRICS. L'Inde et la Chine ont des contentieux territoriaux. Ce qui les unit : l'opposition à l'hégémonie américaine — pas un projet commun. En 2024 : élargissement aux <b>BRICS+</b> (Iran, Éthiopie, Égypte, Arabie Saoudite, Émirats)."))
+    s.append(quote('« Pourquoi tous les pays doivent-ils faire leurs échanges en dollars ? Qui a décidé que le dollar serait la monnaie universelle ? » — Lula da Silva (2023)'))
+
+    s.append(h1("VII. LES LIMITES ET FRAGILITÉS DE LA CHINE"))
+    s.append(bul("<b>Démographie</b> : politique de l'enfant unique → population vieillissante, main-d'œuvre en baisse."))
+    s.append(bul("<b>Dette</b> : croissance financée par endettement. Faillite d'Evergrande (2021), villes fantômes."))
+    s.append(bul("<b>Innovation</b> : excellence en production et copie, mais peine à dominer l'innovation de rupture."))
+    s.append(bul("<b>Dépendance technologique</b> : semi-conducteurs américains et taïwanais → d'où l'enjeu de Taiwan."))
+    s.append(bul("<b>Modèle autoritaire</b> : surveillance de masse, répression au Xinjiang et Hong Kong → coalitions de résistance."))
+    s.append(quote('« La Chine veut être la Chine et être acceptée comme telle — pas une nation honoraire de l\'Occident. » — Lee Kuan Yew'))
+
+    s.append(revision_title())
+    s.append(mini_table(["Concept", "Définition"], [
+        ["Siècle d'humiliation", "1839-1949 : domination étrangère qui structure la psychologie nationale chinoise"],
+        ["Socialisme aux car. chinoises", "Capitalisme d'État sous contrôle du Parti communiste (modèle Deng)"],
+        ["Routes de la Soie (BRI)", "Projet d'infrastructure mondial pour étendre l'influence chinoise (2013)"],
+        ["Diplomatie de la dette", "Prêts chinois créant des dépendances politiques envers Pékin"],
+        ["Soft power chinois", "Instituts Confucius, CGTN, JO 2008"],
+        ["BRICS", "Coalition d'économies émergentes contestant l'ordre occidental"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Napoléon : "Laissez dormir la Chine..."',
+        'Xi Jinping : "Le rêve chinois..."',
+        'Deng Xiaoping : "Peu importe que le chat soit blanc ou noir..."',
+        'Sanusi : "C\'est le même schéma que le colonialisme" (sur la Chine en Afrique)',
+        'Lula : "Pourquoi faire nos échanges en dollars ?"',
+        'Lee Kuan Yew : "La Chine veut être la Chine..."',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 4
+# ══════════════════════════════════════════════════════════
+def fiche4():
+    s = []
+    s.append(fiche_header("4", "LE MOYEN-ORIENT, LE PÉTROLE ET LE DÉTROIT D'ORMUZ",
+        "Le ventre mou de la géopolitique mondiale"))
+
+    s.append(h1("I. POURQUOI LE MOYEN-ORIENT EST-IL AU CENTRE DE TOUT ?"))
+    s.append(body("Trois éléments fondamentaux structurent tout :"))
+    s.append(bul("<b>Le pétrole</b> : ~48% des réserves mondiales prouvées. Qui contrôle ces routes contrôle une part de la puissance mondiale."))
+    s.append(bul("<b>La religion</b> : berceau des trois monothéismes. Jérusalem, sainte pour les trois simultanément. La religion irrigue, légitime et enflamme la géopolitique."))
+    s.append(bul("<b>Le legs colonial</b> : <b>Accords Sykes-Picot (1916)</b> — France et Royaume-Uni se partagent le Moyen-Orient sans tenir compte des réalités ethniques, tribales ou religieuses. Ces frontières artificielles sont à l'origine de la quasi-totalité des conflits contemporains."))
+    s.append(quote('« Les Occidentaux ont créé le Moyen-Orient moderne — et ils ont créé ses problèmes. » — David Fromkin'))
+    s.append(quote('« Il n\'y a pas encore en Irak un peuple irakien. » — Fayçal Ier, roi d\'Irak (1933) [Dit par le roi lui-même — illustre l\'artificialité des États coloniaux]'))
+
+    s.append(h1("II. L'OPEP ET LE PÉTROLE COMME ARME GÉOPOLITIQUE"))
+    s.append(body("L'<b>OPEP (1960)</b> : pour la première fois, le Sud s'organise collectivement pour contrôler sa ressource et résister à la domination du Nord. Le <b>choc pétrolier de 1973</b> — embargo arabe suite au soutien américain à Israël pendant la guerre du Kippour — quadruple le prix du baril. Première fois que des pays du Sud font plier les grandes puissances par une arme économique."))
+
+    s.append(h1("III. LE DÉTROIT D'ORMUZ : TENDON D'ACHILLE ET BOUCLIER DE L'IRAN"))
+    s.append(h2("La géographie"))
+    s.append(body("Bras de mer de <b>54 km de large</b> à son point le plus étroit, entre l'Iran au nord et Oman/Émirats au sud. Relie le golfe Persique à l'océan Indien."))
+    s.append(h2("Les chiffres qui font trembler"))
+    s.append(bul("<b>21 millions de barils/jour</b> transitent par ce détroit"))
+    s.append(bul("<b>20 à 25%</b> de la consommation mondiale de pétrole"))
+    s.append(bul("<b>30% du GNL</b> (gaz naturel liquéfié) mondial"))
+    s.append(bul("Si le détroit ferme une semaine : prix du pétrole mondiaux s'envolent, économies entrent en crise"))
+    s.append(bul("Aucune alternative réaliste à court terme"))
+    s.append(h2("Le talon d'Achille ET le bouclier"))
+    s.append(body("Le détroit d'Ormuz est, comme l'affirme une formule saisissante, <b>à la fois le talon d'Achille et le bouclier de l'Iran</b>. Le <b>talon d'Achille</b> parce que l'Iran lui-même dépend de ce détroit pour exporter son pétrole — si le détroit est contrôlé par un adversaire, l'Iran s'étrangle. Mais simultanément son <b>bouclier le plus puissant</b> : la capacité iranienne à menacer de fermer le détroit — par des mines, des missiles, des bateaux rapides des Gardiens de la Révolution — est la principale carte de dissuasion de Téhéran. C'est pourquoi, malgré toutes les sanctions, personne n'a jamais osé attaquer militairement l'Iran de manière décisive."))
+    s.append(quote('« Si les États-Unis empêchent l\'exportation du pétrole iranien, aucun pétrole ne sortira du golfe Persique. » — Amiral Ali Shamkhani (2018)'))
+    s.append(analysis("Actualité 2023-2024", "Les Houthis du Yémen — soutenus par l'Iran — ont attaqué des dizaines de navires en mer Rouge, forçant les compagnies maritimes à contourner l'Afrique par le Cap de Bonne-Espérance (+14 jours de navigation, milliards de dollars de coûts supplémentaires). Démonstration parfaite : contrôler les routes maritimes = contrôler l'économie mondiale."))
+
+    s.append(h1("IV. L'ISLAM POLITIQUE"))
+    s.append(body("L'islam politique est un spectre immense — des partis démocratiques comme Ennahda (Tunisie) aux organisations jihadistes comme Al-Qaïda. Les confondre est aussi absurde que de confondre social-démocratie scandinave et stalinisme."))
+    s.append(body("<b>1979 : l'année qui change tout</b>"))
+    s.append(bul("<b>Révolution iranienne</b> : Khomeini renverse le Shah et instaure une République islamique chiite. L'Iran devient le financeur de l'islam politique chiite (Hezbollah, Hamas, Houthis)."))
+    s.append(bul("<b>Invasion soviétique de l'Afghanistan</b> : les USA arment les moudjahidines dont Oussama Ben Laden. La CIA crée ainsi la nébuleuse qui deviendra Al-Qaïda. Les alliés d'aujourd'hui sont les ennemis de demain."))
+    s.append(quote('« Qu\'est-ce qui est le plus important pour l\'histoire du monde ? Les Taliban ou la chute de l\'empire soviétique ? » — Zbigniew Brzezinski (1998) [Cynisme de la géopolitique des grandes puissances]'))
+
+    s.append(h1("V. LE CONFLIT ISRAÉLO-PALESTINIEN"))
+    s.append(body("<b>Chronologie essentielle</b> : Plan de partage ONU (1947) → Proclamation d'Israël + Nakba (1948, 700 000 Palestiniens expulsés) → Guerre des Six Jours (1967, Israël conquiert Cisjordanie/Gaza) → Accords d'Oslo (1993) → 7 octobre 2023 : attaque du Hamas (1 200 morts israéliens) → réponse israélienne à Gaza (40 000+ morts palestiniens selon l'ONU)."))
+    s.append(body("Ce conflit structure les alliances régionales (Iran vs. Israël-USA-Arabie Saoudite), alimente le recrutement jihadiste et révèle les limites du droit international. Le veto américain systématique au Conseil de sécurité illustre comment les grandes puissances paralysent les institutions quand leurs intérêts sont en jeu."))
+    s.append(quote('« Nous savons très bien que notre liberté est incomplète sans la liberté des Palestiniens. » — Nelson Mandela (1997)'))
+
+    s.append(revision_title())
+    s.append(mini_table(["Concept", "Définition"], [
+        ["Sykes-Picot (1916)", "Accord franco-britannique découpant le Moyen-Orient sans réalités locales"],
+        ["OPEP", "Organisation des pays exportateurs de pétrole (1960) — contrôle des prix"],
+        ["Choc pétrolier 1973", "Embargo arabe quadruplant le prix du baril"],
+        ["Détroit d'Ormuz", "54km, 20-25% du pétrole mondial — talon d'Achille ET bouclier de l'Iran"],
+        ["Révolution iranienne (1979)", "République islamique chiite, pivot de la géopolitique régionale"],
+        ["Nakba", "Exode forcé de 700 000 Palestiniens en 1948"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Fromkin : "Les Occidentaux ont créé le Moyen-Orient et ses problèmes"',
+        'Fayçal Ier : "Il n\'y a pas encore un peuple irakien"',
+        'Shamkhani : "Aucun pétrole ne sortira du golfe Persique"',
+        'Brzezinski : "Les Taliban ou la chute de l\'URSS ?" (cynisme géopolitique)',
+        'Mandela : "Notre liberté est incomplète sans la liberté des Palestiniens"',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 5
+# ══════════════════════════════════════════════════════════
+def fiche5():
+    s = []
+    s.append(fiche_header("5", "LES CRISES ÉCONOMIQUES",
+        "Quand le capitalisme se retourne contre lui-même"))
+
+    s.append(h1("I. COMPRENDRE UNE CRISE : LA LOGIQUE DE BASE"))
+    s.append(body("Marx l'a théorisé : le capitalisme contient ses propres contradictions. Il génère bulles puis effondrements. L'économiste <b>Hyman Minsky</b> a formalisé le <b>« moment Minsky »</b> : en période de prospérité, les acteurs prennent des risques croissants — jusqu'à l'effondrement."))
+    s.append(quote('« La stabilité engendre l\'instabilité. » — Hyman Minsky'))
+    s.append(quote('« Les crises ne sont pas des accidents — elles sont la manière dont le capitalisme se purge de ses contradictions. » — Karl Marx'))
+    s.append(body("<b>Chaîne causale universelle :</b> Euphorie → spéculation → bulle → éclatement → panique → credit crunch → récession → chômage → tensions sociales → remise en cause de l'ordre établi."))
+
+    s.append(h1("II. 1929 : LA MÈRE DE TOUTES LES CRISES"))
+    s.append(body("Les « Roaring Twenties » : euphorie boursière, tout le monde achète des actions à crédit. Le <b>jeudi 24 octobre 1929 — « Jeudi Noir »</b> : Wall Street s'effondre."))
+    s.append(bul("PIB américain chute de <b>30%</b> en trois ans"))
+    s.append(bul("Chômage atteint <b>25%</b> aux USA"))
+    s.append(bul("<b>9 000 banques</b> américaines font faillite"))
+    s.append(bul("Commerce mondial s'effondre de <b>65%</b>"))
+    s.append(bul("En Allemagne : chômage de masse → terreau parfait pour le nazisme. <b>Sans 1929, pas de Hitler.</b>"))
+    s.append(quote('« La seule chose dont nous devons avoir peur, c\'est la peur elle-même. » — Franklin D. Roosevelt (1933) [Lance le New Deal — rupture totale avec le libéralisme]'))
+    s.append(quote('« À long terme, nous sommes tous morts. » — Keynes [Réponse aux libéraux qui disaient de laisser le marché se corriger seul "à long terme"]'))
+
+    s.append(h1("III. LA CRISE DE LA DETTE DES PAYS DU SUD (ANNÉES 1980)"))
+    s.append(body("Années 1970 : pétrodollars déposés dans les banques occidentales → prêts massifs aux pays du Sud à taux variables bas. En <b>1979</b>, la Fed monte brutalement ses taux → les remboursements explosent. Le Mexique annonce en 1982 qu'il ne peut plus payer."))
+    s.append(body("Le FMI impose des <b>Plans d'Ajustement Structurel (PAS)</b> : privatisation, réduction des dépenses sociales, libéralisation forcée. Résultats : explosion du chômage, effondrement des systèmes de santé et d'éducation, transfert massif de richesses du Sud vers le Nord."))
+    s.append(quote('« La dette est une reconquête savamment organisée de l\'Afrique. Ceux qui nous ont endettés sont les mêmes qui nous ont colonisés. » — Thomas Sankara (1987, un mois avant son assassinat)'))
+    s.append(analysis("Lien avec aujourd'hui", "Les PAS du FMI ont été une forme de néocolonialisme économique. Cette expérience traumatisante explique pourquoi beaucoup de pays africains accueillent favorablement la Chine — qui prête sans conditions politiques. La dette, hier comme aujourd'hui, est un instrument de puissance."))
+
+    s.append(h1("IV. 2008 : LA CRISE DES SUBPRIMES ET L'EFFONDREMENT MONDIAL"))
+    s.append(body("Les banques américaines accordent des crédits immobiliers à des ménages <b>insolvables</b> (subprimes), puis les titrisent et revendent mondialement sous forme de produits financiers complexes. Les agences de notation donnent les meilleures notes — <b>payées par ceux qu'elles notent</b> (conflit d'intérêt absolu)."))
+    s.append(body("En <b>septembre 2008</b> : <b>Lehman Brothers</b> (158 ans d'histoire, 4e banque américaine) fait faillite. Choc systémique mondial."))
+    s.append(bul("Commerce mondial chute de <b>12%</b> en 2009"))
+    s.append(bul("Grèce, Espagne, Irlande, Portugal au bord de la faillite"))
+    s.append(bul("Les États injectent des centaines de milliards pour sauver les banques"))
+    s.append(quote('« Les banques ont privatisé leurs gains et socialisé leurs pertes. Ce n\'est pas du capitalisme — c\'est du corporatisme. » — Joseph Stiglitz (Prix Nobel)'))
+    s.append(quote('« Wall Street ne peut pas continuer à jouer avec l\'économie mondiale comme avec un casino. » — Barack Obama (2009)'))
+    s.append(analysis("Conséquences géopolitiques", "La crise de 2008 discrédite le modèle néolibéral américain et renforce l'argument chinois. Elle nourrit la montée des populismes (Trump, Brexit, Le Pen). Elle approfondit les inégalités — les 1% les plus riches ont récupéré 95% de la croissance post-crise."))
+
+    s.append(h1("V. LES INÉGALITÉS : LA FRACTURE QUI TRAVERSE TOUT"))
+    s.append(bul("Les <b>26 personnes les plus riches</b> possèdent autant que la moitié la plus pauvre de l'humanité (Oxfam, 2019)"))
+    s.append(bul("PIB/habitant Luxembourg : 135 000$ vs Burundi : 270$ — rapport de 500 contre 1"))
+    s.append(bul("<b>490 millions de personnes</b> en Afrique subsaharienne vivent avec moins de 2,15$/jour"))
+    s.append(quote('« Quand le taux de rendement du capital dépasse le taux de croissance économique, les inégalités augmentent mécaniquement et indéfiniment. » — Thomas Piketty, Le Capital au XXIe siècle (2013)'))
+    s.append(quote('« La misère ne génère pas la révolution — elle génère d\'abord la honte, puis la rage. » — Frantz Fanon'))
+
+    s.append(h1("VI. LA CRISE CLIMATIQUE : LA MÉTA-CRISE DU XXIe SIÈCLE"))
+    s.append(body("Le GIEC est formel : si rien ne change, le réchauffement climatique provoquera des migrations de masse (jusqu'à <b>1 milliard de climatoémigrés</b> d'ici 2050), des famines, des guerres pour l'eau. Les pays qui souffrent le plus sont ceux qui y ont le moins contribué (Bangladesh, Sénégal, Sahel, îles du Pacifique)."))
+    s.append(quote('« L\'ère du réchauffement climatique est terminée — l\'ère de l\'ébullition mondiale a commencé. » — António Guterres, ONU (2023)'))
+    s.append(quote('« La crise environnementale est une crise de valeurs — avant d\'être une crise de technique. » — Wangari Maathai (Prix Nobel, Kenya)'))
+
+    s.append(revision_title())
+    s.append(mini_table(["Concept", "Définition"], [
+        ["Moment Minsky", "La stabilité engendre l'instabilité — les bonnes périodes créent les crises"],
+        ["Grande Dépression 1929", "Effondrement boursier américain → crise mondiale → fascismes → WWII"],
+        ["Keynésianisme", "Intervention de l'État dans l'économie pour pallier les défaillances du marché"],
+        ["Plans d'Ajustement Structurel", "Politiques FMI imposées aux pays endettés — libéralisation forcée dévastateurs"],
+        ["Subprimes", "Crédits immobiliers insolvables titrisés mondialement — origine crise 2008"],
+        ["Inégalités structurelles", "Concentration croissante de la richesse inhérente au capitalisme non régulé"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Minsky : "La stabilité engendre l\'instabilité"',
+        'Keynes : "À long terme, nous sommes tous morts"',
+        'Roosevelt : "La seule chose dont nous devons avoir peur, c\'est la peur elle-même"',
+        'Sankara : "La dette est une reconquête de l\'Afrique"',
+        'Stiglitz : "Les banques ont privatisé leurs gains et socialisé leurs pertes"',
+        'Piketty : "Quand le taux de rendement du capital dépasse la croissance..."',
+        'Guterres : "L\'ère de l\'ébullition mondiale a commencé"',
+        'Fanon : "La misère génère d\'abord la honte, puis la rage"',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 6
+# ══════════════════════════════════════════════════════════
+def fiche6():
+    s = []
+    s.append(fiche_header("6", "LES INSTITUTIONS INTERNATIONALES",
+        "L'architecture du monde : entre idéal et réalpolitik"))
+
+    s.append(h1("I. LA QUESTION PHILOSOPHIQUE FONDAMENTALE"))
+    s.append(body("Deux réponses philosophiques s'affrontent :"))
+    s.append(bul("<b>La réponse idéaliste (Kant)</b> : les États créent des institutions car ils reconnaissent des intérêts communs dépassant leurs rivalités. L'ONU, l'UE, la CPI sont des réalisations imparfaites de ce rêve."))
+    s.append(bul("<b>La réponse réaliste (Machiavel, Hobbes, Morgenthau)</b> : les États créent des institutions pour légitimer et pérenniser leur domination. L'ONU a été créée par les vainqueurs de 1945 — le droit de veto en est la preuve."))
+    s.append(quote('« Les forts font ce qu\'ils peuvent, les faibles subissent ce qu\'ils doivent. » — Thucydide (Ve siècle av. J.-C.) [Écrite il y a 2 500 ans — décrit encore le fonctionnement réel des institutions]'))
+    s.append(quote('« La raison condamne absolument la guerre comme procédure juridique. » — Kant, Vers la Paix Perpétuelle (1795)'))
+
+    s.append(h1("II. L'ONU : LE RÊVE ET SES CHAÎNES"))
+    s.append(body("Née en <b>1945</b>, l'ONU compte <b>193 membres</b>. Sa Charte proclame des idéaux sublimes. Mais le <b>Conseil de sécurité</b> — seul organe aux décisions contraignantes — concentre le pouvoir sur <b>5 membres permanents avec droit de veto absolu</b> : USA, Russie, Chine, France, Royaume-Uni."))
+    s.append(body("<b>Les échecs retentissants :</b>"))
+    s.append(bul("<b>Rwanda 1994</b> : 800 000 Tutsis massacrés en 100 jours. Casques bleus sur place, Conseil paralysé. Le pire génocide depuis la Shoah sous les yeux du monde."))
+    s.append(bul("<b>Syrie 2011-présent</b> : Russie et Chine ont mis +20 vetos russes. Plus de 500 000 morts."))
+    s.append(bul("<b>Gaza 2023-2024</b> : USA ont mis leur veto à plusieurs résolutions de cessez-le-feu. 40 000+ morts."))
+    s.append(bul("<b>Ukraine 2022</b> : la Russie — membre permanent — envahit un pays souverain. L'ONU ne peut rien faire."))
+    s.append(quote('« L\'ONU ne peut être meilleure que ce que ses États membres lui permettent d\'être. » — Kofi Annan'))
+    s.append(quote('« J\'ai serré la main du diable et je ne peux pas l\'effacer. Nous aurions pu sauver des centaines de milliers de vies — et nous ne l\'avons pas fait. » — Général Romeo Dallaire (Rwanda)'))
+    s.append(analysis("La réforme impossible", "Toute réforme nécessite l'accord des 5 membres permanents — qui n'ont aucun intérêt à réduire leurs privilèges. C'est le paradoxe institutionnel fondamental : l'institution ne peut pas se réformer elle-même. Dimension philosophique profonde."))
+
+    s.append(h1("III. L'OTAN : L'ALLIANCE QUI DEVAIT MOURIR ET QUI RENAÎT"))
+    s.append(body("Née en <b>1949</b> pour contenir l'URSS. Article 5 : une attaque contre un membre = attaque contre tous. Après 1991, au lieu de se dissoudre, elle <b>s'élargit vers l'Est</b> (32 membres aujourd'hui) — ce que Moscou perçoit comme une menace existentielle."))
+    s.append(quote('« Garder les Américains dedans, les Russes dehors, et les Allemands en dessous. » — Lord Ismay, premier Secrétaire général OTAN'))
+    s.append(bul("<b>Trump et la remise en cause</b> : qualifie l'OTAN d'« obsolète », menace de ne pas respecter l'article 5 si les membres ne paient pas 2% du PIB. En 2024 : déclare qu'il laisserait la Russie faire « ce qu'elle veut » aux alliés qui ne paient pas."))
+    s.append(bul("<b>Paradoxe</b> : Macron parle d'OTAN en « mort cérébrale » en 2019 — puis la guerre en Ukraine la ressuscite. Finlande et Suède — neutres depuis des décennies — adhèrent. Allemagne : réarmement de 100 milliards d'euros."))
+    s.append(quote('« Poutine voulait moins d\'OTAN à ses frontières. Il en aura plus. » — Jens Stoltenberg (2022)'))
+    s.append(quote('« L\'Occident, et en particulier les États-Unis, est principalement responsable de la crise ukrainienne. » — John Mearsheimer (2015) [À utiliser avec nuance — n\'excuse pas l\'agression russe mais montre la complexité]'))
+
+    s.append(h1("IV. LES INSTITUTIONS DE BRETTON WOODS : FMI ET BANQUE MONDIALE"))
+    s.append(body("Créées en <b>1944</b> après la confrontation Keynes (UK) vs White (USA). Les USA gagnent — le dollar devient la monnaie centrale. Comme le dit Gramsci : elles dominent en faisant accepter leurs règles comme « naturelles » et « techniques » alors qu'elles sont profondément politiques."))
+    s.append(bul("<b>FMI</b> : USA ont 16,5% des droits de vote — droit de blocage de facto. Directeur toujours européen."))
+    s.append(bul("<b>Plans d'Ajustement Structurel</b> : néolibéralisme imposé au Sud avec effets sociaux dévastateurs (voir Fiche 5)."))
+    s.append(bul("<b>La riposte des BRICS</b> : New Development Bank (2014), Asian Infrastructure Investment Bank (2015, 100 membres)."))
+    s.append(quote('« Pourquoi une institution créée après 1945 par les vainqueurs doit-elle encore dicter les règles économiques du monde en 2023 ? » — Lula da Silva'))
+
+    s.append(h1("V. L'OMC : LE LIBRE-ÉCHANGE ET SES VICTIMES"))
+    s.append(body("L'<b>OMC (1995)</b> prêche le libre-échange — mais comme le dénonçait le sujet CGS 2008 : les pays riches pratiquent le protectionnisme pour eux-mêmes. L'UE subventionne son agriculture (PAC — droits de douane jusqu'à 250% sur certains produits). Les USA subventionnent leur coton — détruisant les producteurs africains (Mali, Burkina, Sénégal)."))
+    s.append(quote('« Les pays riches ont utilisé le protectionnisme pour se développer, puis ont dit aux pays pauvres que le libre-échange était la seule voie. C\'est comme retirer l\'échelle après y être monté. » — Ha-Joon Chang'))
+
+    s.append(h1("VI. LA GUERRE RUSSIE-UKRAINE : L'ÉBRANLEMENT DE L'ORDRE MONDIAL"))
+    s.append(h2("Les causes profondes"))
+    s.append(bul("Élargissement de l'OTAN vers l'Est perçu comme menace existentielle par Moscou"))
+    s.append(bul("Poutine nie l'identité ukrainienne (essai 2021 : Russes et Ukrainiens sont « un seul peuple »)"))
+    s.append(bul("Révolution du Maïdan (2014), annexion de la Crimée — la guerre a commencé avant 2022"))
+    s.append(quote('« Les Russes et les Ukrainiens sont un seul peuple, un tout unique. » — Vladimir Poutine (2021) [Propagande impériale niant l\'existence d\'une nation ukrainienne]'))
+    s.append(quote('« Nous nous battons pour notre survie et c\'est pour cela que nous ne capitulerons pas. » — Volodymyr Zelensky (2022)'))
+    s.append(h2("Les impacts économiques mondiaux"))
+    s.append(bul("<b>Énergie</b> : Russie fournissait 40% du gaz européen. Prix du gaz ×10 en 2022. Allemagne ferme des usines, rouvre des centrales à charbon. Ménages africains touchés par la flambée."))
+    s.append(bul("<b>Alimentation</b> : Ukraine = 10% du blé mondial, 15% du maïs, 50% de l'huile de tournesol. Blocus russe → blé +60% → crise alimentaire en Afrique du Nord et subsaharienne."))
+    s.append(bul("<b>Transition écologique retardée</b> : pays européens rouvrent centrales à charbon, prolongent centrales nucléaires, forent du gaz en mer du Nord. Green Deal européen sous pression. <b>Tension fondamentale du XXIe s. : sécurité énergétique vs. transition écologique.</b>"))
+    s.append(quote('« Nous devons nous affranchir de notre dépendance aux combustibles fossiles russes. C\'est une question de liberté géopolitique autant que de climat. » — Ursula von der Leyen (2022)'))
+
+    s.append(h1("VII. LES BOURSES ET LA FINANCIARISATION"))
+    s.append(body("Les bourses (Wall Street, London SE, Euronext, Shanghai SE) ne sont pas de simples marchés neutres — ce sont des instruments de pouvoir. En 2023, le volume quotidien des échanges sur les marchés de change dépasse <b>7 500 milliards de dollars</b> — plusieurs fois le PIB annuel de la plupart des pays. L'économie virtuelle a dépassé l'économie réelle."))
+    s.append(quote('« La seule innovation financière utile des 40 dernières années est le distributeur automatique de billets. » — Paul Volcker [Critique cinglante de l\'inutilité sociale de la sophistication financière]'))
+
+    s.append(h1("VIII. LE BREXIT"))
+    s.append(body("Le <b>23 juin 2016</b>, 51,9% des Britanniques votent pour quitter l'UE. Première activation de l'article 50. Illustre : les institutions ne survivent que si leurs membres y trouvent un intérêt. La propagande eurosceptique (le « bus rouge » avec son chiffre <b>délibérément faux</b> de 350 millions £/semaine) montre comment la désinformation peut détruire des institutions en quelques mois."))
+    s.append(quote('« Le Brexit est la plus grande démonstration de ce qu\'est la politique populiste — promettre ce qu\'on ne peut pas tenir, blâmer les autres pour ses propres échecs. » — Donald Tusk (2019)'))
+
+    s.append(revision_title())
+    s.append(mini_table(["Institution", "Créée", "Limite principale"], [
+        ["ONU", "1945", "Droit de veto paralyse le Conseil de sécurité"],
+        ["OTAN", "1949", "Dépendance américaine, crise de légitimité"],
+        ["FMI", "1944", "PAS néolibéraux dévastateurs pour le Sud"],
+        ["Banque mondiale", "1944", "Conditionnalités politiques, projets contestés"],
+        ["OMC", "1995", "Double standard Nord/Sud, paralysie depuis 2019"],
+        ["G20", "1999", "Pas de pouvoir contraignant"],
+    ]))
+    s.append(sp(8))
+    s.append(citations_box([
+        'Thucydide : "Les forts font ce qu\'ils peuvent, les faibles subissent ce qu\'ils doivent"',
+        'Kant : "La raison condamne absolument la guerre"',
+        'Kofi Annan : "L\'ONU ne peut être meilleure que ce que ses membres lui permettent"',
+        'Ha-Joon Chang : "Retirer l\'échelle après y être monté" (OMC/libre-échange)',
+        'Stoltenberg : "Poutine voulait moins d\'OTAN — il en aura plus"',
+        'Von der Leyen : "Liberté géopolitique autant que de climat"',
+        'Volcker : "La seule innovation utile est le distributeur automatique"',
+        'Tusk : "La plus grande démonstration de la politique populiste"',
+    ]))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# FICHE 7
+# ══════════════════════════════════════════════════════════
+def fiche7():
+    s = []
+    s.append(fiche_header("7", "MÉTHODE CGS — L'ART DE LA DISSERTATION",
+        "Transformer le savoir en excellence : 6 heures pour briller"))
+
+    s.append(h1("I. CE QUE LE CORRECTEUR CHERCHE VRAIMENT"))
+    s.append(body("Le correcteur ne cherche pas l'encyclopédie — il cherche <b>la pensée</b>. Il lit des dizaines de copies qui récitent les mêmes faits. Ce qui le marque : un candidat qui <b>problématise</b>, qui <b>met en tension des idées</b>, qui montre qu'il a une <b>vision du monde</b>."))
+    s.append(analysis("La différence qui fait tout",
+        'COPIE BANALE : "La guerre en Ukraine a provoqué une hausse des prix du pétrole."\n\n'
+        'COPIE QUI SE DISTINGUE : "La guerre en Ukraine a révélé une vérité que Thucydide formulait déjà il y a 2 500 ans : dans l\'ordre international, les forts font ce qu\'ils peuvent et les faibles subissent ce qu\'ils doivent — mais elle a aussi démontré, paradoxalement, que même les puissants peuvent se piéger eux-mêmes dans des guerres qu\'ils pensaient gagner en trois jours."'))
+
+    s.append(h1("II. DÉCRYPTER LE SUJET EN 15 MINUTES"))
+    s.append(h2("Étape 1 — Lire le texte trois fois"))
+    s.append(bul("1re lecture : globale, tu captes l'atmosphère"))
+    s.append(bul("2e lecture : tu soulignes chaque idée importante, fait cité, tension visible"))
+    s.append(bul("3e lecture : tu identifies les mots-clés de la consigne"))
+    s.append(h2("Étape 2 — Identifier le type de consigne CGS"))
+    s.append(bul('<b>"Identifier puis analyser..."</b> → repérer (quoi ?), puis expliquer (pourquoi ? comment ?)'))
+    s.append(bul('<b>"Analyser... en illustrant par des exemples précis"</b> → les exemples ne sont PAS optionnels'))
+    s.append(bul('<b>"Dégager des perspectives"</b> → toujours une ouverture vers l\'avenir en conclusion'))
+    s.append(bul('<b>"Classer... puis analyser"</b> → structure imposée : classification d\'abord, analyse ensuite'))
+    s.append(h2("Étape 3 — Problématiser (le geste qui distingue)"))
+    s.append(body("La problématique n'est pas une reformulation du sujet — c'est la <b>tension fondamentale</b> que le sujet révèle."))
+    s.append(analysis("Exemple — Sujet CGS 2008",
+        'BANALE : "Nous allons voir les contradictions du libre-échange."\n\n'
+        'VRAIE PROBLÉMATIQUE : "Comment l\'ordre économique mondial peut-il prétendre à l\'universalité quand ses règles sont écrites par ceux qui les violent systématiquement ? Le libre-échange est-il une idéologie émancipatrice ou un instrument de domination habillé en principe universel ?"'))
+    s.append(h2("Étape 4 — Le plan en 3 parties"))
+    s.append(bul("<b>Partie I</b> : Le constat — ce que le texte affirme, les faits, les réalités"))
+    s.append(bul("<b>Partie II</b> : L'analyse — les causes profondes, les mécanismes, les acteurs, les enjeux"))
+    s.append(bul("<b>Partie III</b> : Les limites, contradictions et perspectives — ce qui résiste, ce qui change"))
+
+    s.append(h1("III. LA STRUCTURE D'UNE COPIE PARFAITE"))
+    s.append(h2("L'Introduction — 20 à 25 lignes, 4 mouvements obligatoires"))
+    s.append(bul("<b>Mouvement 1 — L'accroche</b> : JAMAIS \"De nos jours...\" ou \"Depuis la nuit des temps...\". Commence par une citation puissante, un paradoxe frappant, ou un fait précis et récent."))
+    s.append(bul("<b>Mouvement 2 — Présentation du texte</b> : source, auteur, date, thèse principale."))
+    s.append(bul("<b>Mouvement 3 — La problématique</b> : la tension fondamentale du sujet, formulée avec élégance."))
+    s.append(bul("<b>Mouvement 4 — Annonce du plan</b> : \"Dans un premier temps... puis... avant d'envisager...\""))
+    s.append(analysis("Exemple d'accroche (sujet mondialisation)",
+        '« "Laissez dormir la Chine, car quand elle s\'éveillera, le monde tremblera", aurait dit Napoléon. Deux siècles plus tard, la Chine est éveillée — et le monde tremble, mais non par les armes : par les routes commerciales, les câbles sous-marins et les algorithmes. »'))
+    s.append(h2("Le Développement — La règle d'or"))
+    s.append(body("<b>Idée → Explication → Exemple → Portée.</b> Ne jamais lâcher un exemple sans l'expliquer, ne jamais expliquer sans exemple."))
+    s.append(analysis("Exemple de paragraphe parfait",
+        '"L\'hégémonie américaine repose sur le contrôle des institutions financières internationales [IDÉE]. En indexant le dollar comme monnaie mondiale à Bretton Woods en 1944, les USA ont obtenu ce que l\'économiste Barry Eichengreen appelle un \'privilège exorbitant\' [EXPLICATION]. Ainsi, quand la Fed monte ses taux en 1979, elle provoque mécaniquement une crise de la dette au Mexique en 1982 [EXEMPLE]. Cette domination monétaire illustre l\'hégémonie au sens de Gramsci : imposer ses règles sans recours à la force [PORTÉE]."'))
+    s.append(h2("La Conclusion — 3 mouvements"))
+    s.append(bul("<b>Mouvement 1 — Bilan synthétique</b> : ne pas résumer, <b>synthétiser</b> — montrer ce qu'on a démontré."))
+    s.append(bul("<b>Mouvement 2 — Réponse à la problématique</b> : prise de position nuancée mais affirmée."))
+    s.append(bul("<b>Mouvement 3 — L'ouverture</b> : la phrase la plus importante après l'accroche. Pas vague — une question profonde, un enjeu d'avenir."))
+    s.append(analysis("Exemple d'ouverture (institutions internationales)",
+        '"La question n\'est plus de savoir si l\'ordre mondial issu de 1945 est en crise — il l\'est manifestement. La question est de savoir ce qui le remplacera : un monde multipolaire fondé sur la coopération, comme le rêvait Kant, ou un monde fragmenté en blocs rivaux où la loi du plus fort reprend ses droits, comme le redoutait Hobbes. La réponse se jouera probablement dans les choix que feront des pays comme ceux d\'Afrique — dont le poids démographique et les ressources en feront les acteurs incontournables du XXIe siècle."'))
+
+    s.append(h1("IV. LES 6 HEURES : GESTION DU TEMPS"))
+    s.append(mini_table(["Phase", "Durée", "Action"], [
+        ["Lecture et analyse du texte", "15 min", "3 lectures, souligner, noter idées clés"],
+        ["Problématique et plan", "20 min", "Construire la tension centrale et les 3 parties"],
+        ["Brouillon d'introduction", "15 min", "Rédiger l'intro complète au brouillon"],
+        ["Développement Partie I", "55 min", "Rédiger directement au propre"],
+        ["Transition I→II", "5 min", "3-4 lignes de transition"],
+        ["Développement Partie II", "55 min", "Rédiger directement au propre"],
+        ["Transition II→III", "5 min", "3-4 lignes de transition"],
+        ["Développement Partie III", "55 min", "Rédiger directement au propre"],
+        ["Conclusion", "20 min", "Rédiger au propre"],
+        ["Relecture et corrections", "15 min", "Orthographe, cohérence, oublis"],
+        ["TOTAL", "4h00", "Marge de sécurité : 2h"],
+    ]))
+
+    s.append(h1("V. LES PIÈGES À ÉVITER"))
+    s.append(bul("<b>Le catalogue</b> : lister des faits sans les analyser. C'est un inventaire, pas une dissertation."))
+    s.append(bul("<b>Le hors-sujet partiel</b> : tu connais bien la Chine, donc tu en parles même quand ce n'est pas demandé."))
+    s.append(bul("<b>La citation gratuite</b> : balancer Kant sans expliquer pourquoi. Une citation = introduction + citation + explication + lien à l'argument."))
+    s.append(bul("<b>Le plan descriptif</b> : Partie I atouts / Partie II limites — correct mais prévisible et sans tension intellectuelle."))
+    s.append(bul("<b>Le manque d'exemples africains</b> : tu passes un concours sénégalais. Les correcteurs attendent des ancrages africains. La guerre en Ukraine et ses effets sur les prix alimentaires au Sénégal, la dette africaine envers la Chine, les PAS du FMI en Afrique subsaharienne — ces liens sont des bonus que peu de candidats font."))
+
+    s.append(h1("VI. LE KIT DE SURVIE — 15 CITATIONS UNIVERSELLES"))
+    s.append(mini_table(["Auteur", "Citation", "Usage"], [
+        ["Thucydide", '"Les forts font ce qu\'ils peuvent, les faibles subissent..."', "Réalisme des relations internationales"],
+        ["Napoléon", '"Laissez dormir la Chine..."', "Puissance chinoise, introduction"],
+        ["Tocqueville", '"Deux grandes nations..."', "Guerre froide, rivalité USA-Russie"],
+        ["Keynes", '"À long terme, nous sommes tous morts"', "Crises, néolibéralisme"],
+        ["Minsky", '"La stabilité engendre l\'instabilité"', "Crises financières"],
+        ["Stiglitz", '"Privatisé les gains, socialisé les pertes"', "Crise 2008, inégalités"],
+        ["Fanon", '"L\'Europe est la création du tiers-monde"', "Colonialisme, inégalités N-S"],
+        ["Sankara", '"La dette est une reconquête de l\'Afrique"', "Dette, FMI, Afrique"],
+        ["Ha-Joon Chang", '"Retirer l\'échelle après y être monté"', "Libre-échange, OMC"],
+        ["Gramsci", '"L\'hégémonie culturelle précède..."', "Soft power, domination"],
+        ["Arendt", '"Prêt à croire le pire..."', "Propagande, totalitarisme"],
+        ["Orwell", '"Celui qui contrôle le passé..."', "Propagande, Guerre froide"],
+        ["Kant", '"La raison condamne la guerre"', "Institutions, ONU, paix"],
+        ["Kofi Annan", '"L\'ONU ne peut être meilleure que..."', "Limites des institutions"],
+        ["Mandela", '"Notre liberté est incomplète..."', "Palestine, solidarité, droits"],
+    ]))
+
+    s.append(h1("VII. LE MINDSET DU JOUR J"))
+    s.append(body("Deux jours de préparation ne font pas un spécialiste — mais ils font quelqu'un qui a une <b>vision cohérente du monde</b>, des <b>citations percutantes</b>, des <b>exemples précis</b> et une <b>méthode solide</b>. C'est suffisant pour se distinguer de 80% des candidats."))
+    s.append(bul("<b>Avant d'entrer</b> : relis uniquement tes tableaux de révision et citations. Pas les fiches entières."))
+    s.append(bul("<b>Quand tu vois le sujet</b> : respire. Lis trois fois. Note les premiers mots sans filtrer. Puis construis."))
+    s.append(bul("<b>Si tu bloques</b> : demande-toi \"quelle citation s'applique ici ?\" — une bonne citation relance toujours la pensée."))
+    s.append(sp(8))
+    s.append(quote('« L\'éducation est l\'arme la plus puissante qu\'on puisse utiliser pour changer le monde. » — Nelson Mandela'))
+    s.append(sp(10))
+    s.append(Paragraph("Bonne chance. Tu es prêt(e).", ParagraphStyle('gl',
+        fontName='Helvetica-Bold', fontSize=14, textColor=NAVY,
+        alignment=TA_CENTER, spaceBefore=10)))
+    return s
+
+# ══════════════════════════════════════════════════════════
+# TABLE DES MATIÈRES
+# ══════════════════════════════════════════════════════════
+def toc():
+    s = []
+    s.append(sp(30))
+    s.append(Paragraph("TABLE DES MATIÈRES", ST['toc_title']))
+    s.append(hr(NAVY, 2))
+    s.append(sp(10))
+    entries = [
+        ("FICHE 1", "Le Système-Monde et la Mondialisation", "3"),
+        ("FICHE 2", "La Puissance Américaine", "8"),
+        ("FICHE 3", "La Chine", "13"),
+        ("FICHE 4", "Le Moyen-Orient, le Pétrole et le Détroit d'Ormuz", "19"),
+        ("FICHE 5", "Les Crises Économiques", "24"),
+        ("FICHE 6", "Les Institutions Internationales", "30"),
+        ("FICHE 7", "Méthode CGS — L'Art de la Dissertation", "37"),
+    ]
+    for num, title, page in entries:
+        row = [[
+            Paragraph(f"<b>{num}</b>", ParagraphStyle('tn', fontName='Helvetica-Bold',
+                fontSize=11, textColor=WHITE)),
+            Paragraph(title, ParagraphStyle('tt', fontName='Helvetica',
+                fontSize=11, textColor=NAVY)),
+        ]]
+        t = Table(row, colWidths=[2.2*cm, 13*cm])
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (0,0), NAVY),
+            ('BACKGROUND', (1,0), (1,0), LGRAY),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('LEFTPADDING', (0,0), (-1,-1), 8),
+            ('RIGHTPADDING', (0,0), (-1,-1), 8),
+            ('TOPPADDING', (0,0), (-1,-1), 8),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+            ('BOX', (0,0), (-1,-1), 0.5, NAVY),
+        ]))
+        s.append(t)
+        s.append(sp(4))
+    s.append(PageBreak())
+    return s
+
+# ══════════════════════════════════════════════════════════
+# BUILD
+# ══════════════════════════════════════════════════════════
+def build():
+    path = "/home/claude/geopolitique_cgs.pdf"
+    doc = SimpleDocTemplate(
+        path,
+        pagesize=A4,
+        leftMargin=1.8*cm,
+        rightMargin=1.8*cm,
+        topMargin=2.2*cm,
+        bottomMargin=2*cm,
+        title="Géopolitique Mondiale — Fiches CGS",
+        author="Révision Concours Général Sénégalais"
+    )
+
+    story = []
+    story += cover_page()
+    story += toc()
+    story += fiche1()
+    story += fiche2()
+    story += fiche3()
+    story += fiche4()
+    story += fiche5()
+    story += fiche6()
+    story += fiche7()
+
+    doc.build(story, onFirstPage=page_header_footer, onLaterPages=page_header_footer)
+    print(f"PDF généré : {path}")
+
+build()
